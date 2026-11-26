@@ -89,6 +89,9 @@ const paths = {
       <path d="M5 12h14" />
     </>
   ),
+  play: (
+    <path d="m8 5 11 7-11 7z" />
+  ),
   refresh: (
     <>
       <path d="M20 7v5h-5" />

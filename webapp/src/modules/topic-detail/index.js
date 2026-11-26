@@ -67,7 +67,7 @@ function ExternalAnswerEntry({ canEdit, entry, onEdit, onDelete }) {
 })} onDelete={onDelete} onEdit={onEdit} />
         </div>
       </header>
-      <MarkdownContent>{entry.content}</MarkdownContent>
+      <MarkdownContent runnableCode>{entry.content}</MarkdownContent>
     </article>
   );
 }
@@ -96,7 +96,7 @@ function UnderstandingEntry({ canEdit, entry, index, onEdit, onDelete }) {
 })} onDelete={onDelete} onEdit={onEdit} />
           </div>
         </header>
-        <MarkdownContent>{entry.content}</MarkdownContent>
+        <MarkdownContent runnableCode>{entry.content}</MarkdownContent>
       </div>
     </article>
   );
@@ -369,7 +369,7 @@ function TopicDetailContent() {
               </div>
               <SpeechButton id={`question:${topic.id}`} markdown={topic.question} label={t("原始问题")} />
             </div>
-            <MarkdownContent>{topic.question}</MarkdownContent>
+            <MarkdownContent runnableCode>{topic.question}</MarkdownContent>
           </section>
 
           <section aria-labelledby="answers-heading" className="detail-section" id="external-answers" tabIndex="-1">

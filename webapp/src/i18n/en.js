@@ -346,5 +346,22 @@ export default {
   "草稿没有清除，请重新尝试。": "The draft could not be cleared. Please try again.",
   "草稿已自动保存于 {p0}": "Draft autosaved at {p0}",
   "正在自动保存草稿…": "Autosaving draft…",
-  "正式内容已更新，请重新打开编辑器后再继续。": "The published content has changed. Reopen the editor before continuing."
+  "正式内容已更新，请重新打开编辑器后再继续。": "The published content has changed. Reopen the editor before continuing.",
+  "运行": "Run",
+  "运行这个 JavaScript 代码块": "Run this JavaScript code block",
+  "运行代码": "Run code",
+  "关闭代码运行窗口": "Close code runner",
+  "代码编辑器": "Code editor",
+  "控制台输出": "Console output",
+  "开始运行": "Run",
+  "运行中…": "Running…",
+  "运行完成": "Run complete",
+  "运行出错": "Run failed",
+  "点击“开始运行”后，console 输出会显示在这里。": "Console output will appear here after you run the code.",
+  "正在运行代码…": "Running code…",
+  "运行完成，没有打印内容。": "Run complete with no console output.",
+  "运行超过 5 秒，已自动停止。": "The run exceeded 5 seconds and was stopped.",
+  "当前浏览器无法启动 JavaScript 运行环境。": "This browser could not start the JavaScript runner.",
+  "JavaScript 运行失败，请检查代码后重试。": "JavaScript failed to run. Check the code and try again.",
+  "输出超过 500 条，后续内容已省略。": "Output exceeded 500 entries. Additional output was omitted."
 };
