@@ -13,7 +13,6 @@ import useDraftAutosave from '../hooks/useDraftAutosave.js';
 import { getErrorMessage } from '../utils/format.js';
 import { Button } from './Button.js';
 import Drawer from './Drawer.js';
-import Icon from './Icon.js';
 import MarkdownEditor from './MarkdownEditor.js';
 import { clearEntryDraft, readEntryDraft, saveEntryDraft } from '../utils/entry-drafts.js';
 import { draftMatches, isCurrentTopicDraft } from '../utils/topic-drafts.js';
@@ -31,13 +30,16 @@ export default function EntryDrawer({
   onClose,
   onSaved,
 }) {
-  const answer = kind === 'answer';
+  const [sourceChoice, setSourceChoice] = useState('');
+  const [customSource, setCustomSource] = useState('');
+  const selectedSource = sourceChoice === 'Other' ? customSource : sourceChoice;
+  const answer = kind === 'record' ? Boolean(selectedSource?.trim()) : kind === 'answer';
   const editing = Boolean(entry);
   const targetType = answer ? 'external-answer' : 'understanding';
   const operation = editing ? 'update' : 'create';
   const targetId = entry?.id ?? null;
   const baseUpdatedAt = editing ? entry.updatedAt : topicUpdatedAt;
-  const matchingServerDraft = draftMatches(draft, { targetType, targetId, operation })
+  const matchingServerDraft = draftMatches(draft, { targetType: kind === 'record' && ['external-answer', 'understanding'].includes(draft?.targetType) ? draft.targetType : targetType, targetId, operation })
     && isCurrentTopicDraft({
       updatedAt: topicUpdatedAt,
       externalAnswers: answer && entry ? [entry] : [],
@@ -45,8 +47,6 @@ export default function EntryDrawer({
     }, draft)
     ? draft
     : null;
-  const [sourceChoice, setSourceChoice] = useState('');
-  const [customSource, setCustomSource] = useState('');
   const [content, setContent] = useState('');
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -56,7 +56,6 @@ export default function EntryDrawer({
   const [localDraftPresent, setLocalDraftPresent] = useState(false);
   const draftReadyRef = useRef(false);
 
-  const selectedSource = sourceChoice === 'Other' ? customSource : sourceChoice;
   const currentDraft = useMemo(() => ({
     targetType,
     targetId,
@@ -97,7 +96,7 @@ export default function EntryDrawer({
     const localDraft = !editing ? readEntryDraft(topicId, kind) : null;
     const useServerDraft = matchingServerDraft
       && (!localDraft?.savedAt || Date.parse(matchingServerDraft.updatedAt) >= Date.parse(localDraft.savedAt));
-    const restoredSource = useServerDraft ? matchingServerDraft.values.source : savedSource;
+    const restoredSource = useServerDraft ? matchingServerDraft.values.source ?? '' : savedSource;
     const restoredKnownSource = SOURCE_OPTIONS.includes(restoredSource);
     setSourceChoice(
       useServerDraft
@@ -158,9 +157,7 @@ export default function EntryDrawer({
     const nextErrors = {};
     const submittedSource = sourceChoice === 'Other' ? customSource.trim() : sourceChoice;
     if (!content.trim()) {
-      nextErrors.content = answer
-        ? t("请粘贴或记录外部解答正文。")
-        : t("请记录你此刻对这个问题的理解。");
+      nextErrors.content = t("请填写解答正文。");
     }
     setErrors(nextErrors);
     setSubmitError('');
@@ -184,25 +181,18 @@ export default function EntryDrawer({
       }
       if (!editing) clearEntryDraft(topicId, kind);
       if (matchingServerDraft) onDraftChange?.(null);
-      await onSaved(saved, { kind, editing });
+      await onSaved(saved, { kind: answer ? 'answer' : 'understanding', editing });
     } catch (error) {
       setSubmitError(getErrorMessage(error, t("内容没有保存，请重新尝试。")));
       setSubmitting(false);
     }
   }
 
-  const noun = answer ? t("外部解答") : t("我的理解");
   return (
     <Drawer
       busy={submitting || uploading}
-      description={
-        answer
-          ? t("正文支持 Markdown；来源信息可稍后补充。")
-          : editing
-            ? t("只修正原记录中的文字错误；新的认识应追加为一条新记录。")
-            : t("新增记录会追加到时间线，不会覆盖过去的理解。")
-      }
-      eyebrow={answer ? 'EXTERNAL ANSWER' : 'UNDERSTANDING'}
+      description={t("正文支持 Markdown，可粘贴参考内容或记录自己的思考。")}
+      eyebrow="ANSWER"
       footer={(
         <>
           <Button disabled={submitting || uploading} onClick={handleClose} size="large">{t("取消")}</Button>
@@ -225,57 +215,39 @@ export default function EntryDrawer({
             type="submit"
             variant="primary"
           >
-            {editing ? t("保存{p0}", {
-  p0: noun
-}) : t("添加{p0}", {
-  p0: noun
-})}
+            {editing ? t("保存解答") : t("记录解答")}
           </Button>
         </>
       )}
       onClose={handleClose}
       open={open}
-      lockScroll={answer}
-      presentation={answer ? 'workspace-dialog' : 'drawer'}
-      title={editing ? t("编辑{p0}", {
-  p0: noun
-}) : t("添加{p0}", {
-  p0: noun
-})}
+      lockScroll
+      presentation="workspace-dialog"
+      title={editing ? t("编辑解答") : t("记录解答")}
     >
       <form id="entry-editor-form" noValidate onSubmit={submit}>
         <EditingLanguageNotice />
         {autosave.status === 'saved' ? <p className="draft-save-status">{t("草稿已自动保存于 {p0}", { p0: new Date(autosave.savedAt).toLocaleTimeString() })}</p> : null}
         {autosave.status === 'saving' ? <p className="draft-save-status">{t("正在自动保存草稿…")}</p> : null}
         {autosave.status === 'error' ? <p className="draft-save-status draft-save-status--error" role="alert">{autosave.error}</p> : null}
-        {!answer && editing ? (
-          <div className="editor-notice">
-            <Icon name="alert" size={20} />
-            <div>
-              <strong>{t("保留认知演进")}</strong>
-              <p>{t("如果你的认识发生变化，请关闭此弹窗并选择“添加我的理解”。")}</p>
-            </div>
-          </div>
-        ) : null}
-
         <MarkdownEditor
           disabled={submitting}
           onUploadStateChange={setUploading}
           error={errors.content}
           fillAvailable
-          helper={answer ? t("可直接粘贴长文本、代码块、表格和链接。") : t("写下当前判断、依据与仍然不确定的部分。")}
+          helper={t("可直接粘贴长文本、代码块、表格和链接。")}
           id="entry-content"
-          label={answer ? t("解答正文") : t("理解正文")}
+          label={t("解答正文")}
           onChange={(value) => {
             setContent(value);
             setErrors((current) => ({ ...current, content: '' }));
           }}
-          placeholder={answer ? t("粘贴或整理这条外部解答…") : t("记录你目前对这个问题的理解…")}
+          placeholder={t("粘贴内容，或记录你的思考与结论…")}
           previewOnDemand
           required
           value={content}
         />
-        {answer ? (
+        {answer || kind === 'record' ? (
           <div className="source-fields source-fields--secondary">
             <div className="field">
               <label htmlFor="entry-source">{t("来源")} <span className="field__optional">{t("可选")}</span></label>

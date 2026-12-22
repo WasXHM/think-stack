@@ -10,7 +10,7 @@ function storage() {
 }
 
 export function entryDraftKey(topicId, kind) {
-  const type = kind === 'answer' ? 'answer' : kind === 'understanding' ? 'understanding' : null;
+  const type = ['answer', 'understanding', 'record'].includes(kind) ? kind : null;
   if (!topicId || !type) return null;
   return `${DRAFT_PREFIX}${getLanguage() === 'en' ? ':en' : ''}:${encodeURIComponent(String(topicId))}:${type}`;
 }

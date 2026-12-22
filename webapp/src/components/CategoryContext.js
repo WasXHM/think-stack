@@ -70,7 +70,7 @@ export function CategoryProvider({ children }) {
     {children}
     <ConfirmDialog open={canEdit && Boolean(deleteTarget)} onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} title={t("删除“{p0}”？", {
   p0: deleteTarget?.name ?? ''
-})} description={t("该分类下的所有主题将转移到默认分类，主题内容、外部解答和理解记录都会保留。")} confirmLabel={t("删除分类并转移主题")} />
+})} description={t("该分类下的所有主题将转移到默认分类，主题内容和解答记录都会保留。")} confirmLabel={t("删除分类并转移主题")} />
     <CategoryOrderDialog open={canEdit && orderOpen} onClose={() => setOrderOpen(false)} onSaved={(items) => { setCategories(items); setLoadError(''); notify(t("分类顺序已保存。")); }} />
     <Drawer open={canEdit && open} onClose={() => setOpen(false)} title={editingCategory ? t("编辑分类") : t("新建分类")} description={t("分类仅支持单层结构。")} busy={busy} presentation="workspace-dialog">
       <form onSubmit={submit}>

@@ -267,7 +267,7 @@ function GlobalSearch() {
         id="global-search-input"
         maxLength={200}
         onChange={(event) => setValue(event.target.value)}
-        placeholder={t("搜索标题或原始问题")}
+        placeholder={t("搜索标题、原始问题或解答正文")}
         type="search"
         value={value}
       />

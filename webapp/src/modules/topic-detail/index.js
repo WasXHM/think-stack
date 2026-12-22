@@ -47,12 +47,13 @@ function EntryActions({ canEdit, label, onEdit, onDelete }) {
   );
 }
 
-function ExternalAnswerEntry({ canEdit, entry, onEdit, onDelete }) {
+function AnswerEntry({ canEdit, entry, kind, index, onEdit, onDelete }) {
+  const label = t("解答记录 {number}", { number: index + 1 });
   return (
-    <article className="content-entry external-answer-entry">
+    <article className="content-entry">
       <header className="content-entry__header content-entry__header--speech">
         <div>
-          <span className="source-label">{entry.source || t("未注明来源")}</span>
+          <span className="source-label">{label}</span>
           <div className="content-entry__time">
             <DateTime prefix={t("记录于")} value={entry.createdAt} />
             {entry.updatedAt && entry.updatedAt !== entry.createdAt ? (
@@ -61,43 +62,11 @@ function ExternalAnswerEntry({ canEdit, entry, onEdit, onDelete }) {
           </div>
         </div>
         <div className="entry-reading-actions">
-          <SpeechButton id={`answer:${entry.id}`} markdown={entry.content} label={t("外部解答")} />
-        <EntryActions canEdit={canEdit} label={t("来自 {p0} 的外部解答", {
-  p0: entry.source || t('未注明来源')
-})} onDelete={onDelete} onEdit={onEdit} />
+          <SpeechButton id={`${kind}:${entry.id}`} markdown={entry.content} label={label} />
+          <EntryActions canEdit={canEdit} label={label} onDelete={onDelete} onEdit={onEdit} />
         </div>
       </header>
       <MarkdownContent runnableCode>{entry.content}</MarkdownContent>
-    </article>
-  );
-}
-
-function UnderstandingEntry({ canEdit, entry, index, onEdit, onDelete }) {
-  return (
-    <article className="understanding-entry">
-      <div className="understanding-entry__marker" aria-hidden="true">
-        <span>{String(index + 1).padStart(2, '0')}</span>
-      </div>
-      <div className="understanding-entry__content">
-        <header className="content-entry__header content-entry__header--speech">
-          <div>
-            <p className="understanding-entry__label">{t("阶段理解")} {String(index + 1).padStart(2, '0')}</p>
-            <div className="content-entry__time">
-              <DateTime prefix={t("记录于")} value={entry.createdAt} />
-              {entry.updatedAt && entry.updatedAt !== entry.createdAt ? (
-                <DateTime prefix={t("修订于")} value={entry.updatedAt} />
-              ) : null}
-            </div>
-          </div>
-          <div className="entry-reading-actions">
-            <SpeechButton id={`understanding:${entry.id}`} markdown={entry.content} label={t("第 {p0} 条理解", { p0: index + 1 })} />
-          <EntryActions canEdit={canEdit} label={t("第 {p0} 条理解", {
-  p0: index + 1
-})} onDelete={onDelete} onEdit={onEdit} />
-          </div>
-        </header>
-        <MarkdownContent runnableCode>{entry.content}</MarkdownContent>
-      </div>
     </article>
   );
 }
@@ -178,6 +147,12 @@ function TopicDetailContent() {
     [topic?.understandings],
   );
 
+  const records = useMemo(() => [
+    ...externalAnswers.map((entry) => ({ entry, kind: 'answer' })),
+    ...understandings.map((entry) => ({ entry, kind: 'understanding' })),
+  ].sort((left, right) => new Date(left.entry.createdAt) - new Date(right.entry.createdAt)),
+  [externalAnswers, understandings]);
+
   async function handleSaved(saved, { kind, editing }) {
     const collection = kind === 'answer' ? 'externalAnswers' : 'understandings';
     setTopic((current) => {
@@ -192,11 +167,7 @@ function TopicDetailContent() {
       };
     });
     setEditor(null);
-    notify(
-      kind === 'answer'
-        ? editing ? t("外部解答已更新。") : t("外部解答已添加。")
-        : editing ? t("理解记录已修订。") : t("新的理解已加入时间线。"),
-    );
+    notify(editing ? t("解答记录已更新。") : t("解答记录已添加。"));
     void refreshTopicIndex();
   }
 
@@ -222,7 +193,7 @@ function TopicDetailContent() {
           ),
         }));
       }
-      notify(t("外部解答已删除。"));
+      notify(t("解答记录已删除。"));
     } else {
       await deleteUnderstanding(topicId, deleteTarget.entry.id);
       try {
@@ -236,7 +207,7 @@ function TopicDetailContent() {
           ),
         }));
       }
-      notify(t("理解记录已删除。"));
+      notify(t("解答记录已删除。"));
     }
     setDeleteTarget(null);
     void refreshTopicIndex();
@@ -246,16 +217,11 @@ function TopicDetailContent() {
     if (!deleteTarget) return null;
     if (deleteTarget.kind === 'topic') {
       return (
-        <p>{t("将删除原始问题、{answers} 个外部解答和 {notes} 条理解记录。这个操作无法撤销。", { answers: externalAnswers.length, notes: understandings.length })}</p>
-      );
-    }
-    if (deleteTarget.kind === 'answer') {
-      return (
-        <p>{t("将永久删除来自“{source}”、记录于 {date} 的外部解答。", { source: deleteTarget.entry.source || t("未注明来源"), date: formatDate(deleteTarget.entry.createdAt) })}</p>
+        <p>{t("将删除原始问题和 {count} 条解答记录。这个操作无法撤销。", { count: records.length })}</p>
       );
     }
     return (
-      <p>{t("将永久删除记录于 {date} 的理解。这会让认知演进时间线缺少一条历史。", { date: formatDate(deleteTarget.entry.createdAt) })}</p>
+      <p>{t("将永久删除记录于 {date} 的解答记录。", { date: formatDate(deleteTarget.entry.createdAt) })}</p>
     );
   }
 
@@ -277,7 +243,9 @@ function TopicDetailContent() {
   }
 
   function openEntryEditor(kind, entry = null) {
-    const targetType = kind === 'answer' ? 'external-answer' : 'understanding';
+    const targetType = kind === 'record' && ['external-answer', 'understanding'].includes(topic?.draft?.targetType)
+      ? topic.draft.targetType
+      : kind === 'answer' ? 'external-answer' : 'understanding';
     const matchingDraft = draftMatches(topic?.draft, {
       targetType,
       targetId: entry?.id ?? null,
@@ -300,13 +268,12 @@ function TopicDetailContent() {
     const entry = newerDraft.operation === 'update'
       ? collection.find((item) => item.id === newerDraft.targetId)
       : null;
-    openEntryEditor(kind, entry);
+    openEntryEditor(newerDraft.operation === 'create' ? 'record' : kind, entry);
   }
 
   function draftTargetLabel(draft) {
     if (draft.targetType === 'topic') return t("主题内容草稿");
-    if (draft.targetType === 'external-answer') return t("外部解答草稿");
-    return t("理解记录草稿");
+    return t("解答记录草稿");
   }
 
   if (status === 'loading') {
@@ -372,72 +339,38 @@ function TopicDetailContent() {
             <MarkdownContent runnableCode>{topic.question}</MarkdownContent>
           </section>
 
-          <section aria-labelledby="answers-heading" className="detail-section" id="external-answers" tabIndex="-1">
+          <section aria-labelledby="answers-heading" className="detail-section" id="answers" tabIndex="-1">
             <SectionHeading
-              actionLabel={t("添加外部解答")}
+              actionLabel={t("记录解答")}
               canEdit={canEdit}
-              count={externalAnswers.length}
-              eyebrow="EXTERNAL ANSWERS"
+              count={records.length}
+              eyebrow="ANSWERS"
               id="answers-heading"
-              onAction={() => openEntryEditor('answer')}
-              title={t("外部解答")}
+              onAction={() => openEntryEditor('record')}
+              title={t("解答记录")}
             />
-            {externalAnswers.length ? (
+            {records.length ? (
               <div className="content-entry-list">
-                {externalAnswers.map((entry) => (
-                  <ExternalAnswerEntry
+                {records.map(({ entry, kind }, index) => (
+                  <AnswerEntry
                     canEdit={canEdit}
                     entry={entry}
-                    key={entry.id}
-                    onDelete={() => setDeleteTarget({ kind: 'answer', entry })}
-                    onEdit={() => openEntryEditor('answer', entry)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <StatePanel
-                action={canEdit ? () => openEntryEditor('answer') : undefined}
-                actionLabel={t("添加第一条解答")}
-                compact
-                description={t("把来自模型、文章或技术社区的回答作为独立记录保存在这里。")}
-                icon="book"
-                title={t("还没有外部解答")}
-              />
-            )}
-          </section>
-
-          <section aria-labelledby="understandings-heading" className="detail-section" id="understandings" tabIndex="-1">
-            <SectionHeading
-              actionLabel={t("添加我的理解")}
-              canEdit={canEdit}
-              count={understandings.length}
-              eyebrow="MY UNDERSTANDINGS"
-              id="understandings-heading"
-              onAction={() => openEntryEditor('understanding')}
-              title={t("我的理解")}
-            />
-            <p className="section-introduction">{t("新增理解会追加到时间线，不会覆盖过去的记录。")}</p>
-            {understandings.length ? (
-              <div className="understanding-timeline">
-                {understandings.map((entry, index) => (
-                  <UnderstandingEntry
-                    canEdit={canEdit}
-                    entry={entry}
+                    kind={kind}
                     index={index}
-                    key={entry.id}
-                    onDelete={() => setDeleteTarget({ kind: 'understanding', entry })}
-                    onEdit={() => openEntryEditor('understanding', entry)}
+                    key={`${kind}:${entry.id}`}
+                    onDelete={() => setDeleteTarget({ kind, entry })}
+                    onEdit={() => openEntryEditor(kind, entry)}
                   />
                 ))}
               </div>
             ) : (
               <StatePanel
-                action={canEdit ? () => openEntryEditor('understanding') : undefined}
-                actionLabel={t("记录第一版理解")}
+                action={canEdit ? () => openEntryEditor('record') : undefined}
+                actionLabel={t("记录解答")}
                 compact
-                description={t("当你形成阶段性判断后，把依据、不确定处和当前结论记录下来。")}
-                icon="lightbulb"
-                title={t("尚未形成自己的理解")}
+                description={t("粘贴参考内容，或写下你的思考与结论。")}
+                icon="book"
+                title={t("还没有解答记录")}
               />
             )}
           </section>
@@ -453,8 +386,7 @@ function TopicDetailContent() {
               <div><dt>{t("可见范围")}</dt><dd><span className="visibility-badge">{topic.isPublic ? t("公开") : t("私有")}</span></dd></div>
             </dl>
             <dl className="topic-overview__counts">
-              <div><dt>{t("外部解答")}</dt><dd>{externalAnswers.length}</dd></div>
-              <div><dt>{t("我的理解")}</dt><dd>{understandings.length}</dd></div>
+              <div><dt>{t("解答记录")}</dt><dd>{records.length}</dd></div>
             </dl>
             <dl className="topic-overview__dates">
               <div><dt>{t("创建")}</dt><dd><DateTime value={topic.createdAt} /></dd></div>
@@ -463,14 +395,11 @@ function TopicDetailContent() {
           </div>
           <nav aria-label={t("主题内容索引")} className="topic-index">
             <button onClick={() => moveToSection('question')} type="button"><span>01</span>{t("原始问题")}</button>
-            <button onClick={() => moveToSection('external-answers')} type="button"><span>02</span>{t("外部解答")}</button>
-            <button onClick={() => moveToSection('understandings')} type="button"><span>03</span>{t("我的理解")}</button>
+            <button onClick={() => moveToSection('answers')} type="button"><span>02</span>{t("解答记录")}</button>
           </nav>
           {canEdit && <><div className="topic-quick-actions">
-            <Button onClick={() => openEntryEditor('understanding')} variant="primary">
-              <Icon name="plus" size={17} />{t("添加我的理解")} </Button>
-            <Button onClick={() => openEntryEditor('answer')} variant="secondary">
-              <Icon name="plus" size={17} />{t("添加外部解答")} </Button>
+            <Button onClick={() => openEntryEditor('record')} variant="primary">
+              <Icon name="plus" size={17} />{t("记录解答")} </Button>
           </div>
           <button
             className="danger-text-button"

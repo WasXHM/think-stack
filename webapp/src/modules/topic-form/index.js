@@ -231,8 +231,8 @@ export default function TopicFormModule({ mode }) {
         )}
         description={
           editing
-            ? t("修改所属分类、标题或最初的问题语境，不会改变已保存的外部解答和理解记录。")
-            : t("先保存真实的问题语境，再逐步补充资料和阶段性理解。")
+            ? t("修改所属分类、标题或最初的问题语境，不会改变已保存的解答记录。")
+            : t("先保存真实的问题语境，再逐步补充解答。")
         }
         eyebrow={editing ? 'EDIT TOPIC' : 'NEW TOPIC'}
         title={editing ? t("编辑思考主题") : t("记录一个新问题")}
@@ -339,13 +339,13 @@ export default function TopicFormModule({ mode }) {
             <div className="aside-section aside-section--warning">
               <Icon name="alert" size={20} />
               <h2>{t("这是起点记录")}</h2>
-              <p>{t("修改原始问题会改变这条主题的起点。新的认识请在详情页追加“我的理解”。")}</p>
+              <p>{t("修改原始问题会改变这条主题的起点。新的认识请在详情页记录为新的解答。")}</p>
             </div>
           ) : (
             <div className="aside-section">
               <Icon name="book" size={20} />
               <h2>{t("下一步")}</h2>
-              <p>{t("保存后将进入主题详情，你可以继续粘贴外部解答并记录自己的理解。")}</p>
+              <p>{t("保存后将进入主题详情，你可以继续记录解答。")}</p>
             </div>
           )}
           {topic ? (

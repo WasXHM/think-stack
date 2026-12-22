@@ -25,7 +25,9 @@ try {
     await cp(join(root, directory, 'src'), join(temporary, directory, 'src'), { recursive: true });
   }
   await symlink(join(root, 'node_modules'), join(temporary, 'node_modules'), 'dir');
-  child = spawn(process.execPath, [join(root, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', String(port)], {
+  const production = process.argv.includes('--production');
+  if (production) await cp(join(root, '.next'), join(temporary, '.next'), { recursive: true });
+  child = spawn(process.execPath, [join(root, 'node_modules/next/dist/bin/next'), production ? 'start' : 'dev', '--hostname', '127.0.0.1', '--port', String(port)], {
     cwd: temporary, env: { ...process.env, RESOURCES_DIR: join(temporary, 'resources'), NEXT_TELEMETRY_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stdout.on('data', (data) => { output += data; });
@@ -50,6 +52,13 @@ try {
   assert.equal(chinese.status, 201);
   const topic = (await chinese.json()).data;
   const topicPath = `/topics/${topic.id}`;
+  assert.equal((await request(`${topicPath}/understandings`, 'POST', { content: 'BodyOnlySearchNeedle' }, cookie)).status, 201);
+  const searchResponse = await request('/topics?q=bodyonlysearchneedle');
+  assert.equal(searchResponse.status, 200, await searchResponse.clone().text());
+  const searchResult = (await searchResponse.json()).data;
+  assert.equal(searchResult.total, 1);
+  assert.equal(searchResult.items[0].id, topic.id);
+
   assert.equal((await (await request(`${topicPath}?lang=en`)).json()).data.title, '中文测试');
   assert.equal((await request(`${topicPath}?lang=en`, 'PATCH', { title: 'English test', question: 'English content' }, cookie)).status, 200);
   assert.equal((await (await request(`${topicPath}?lang=zh`)).json()).data.title, '中文测试');
@@ -63,7 +72,7 @@ try {
   assert.equal((await request('/topics', 'POST', {}, cookie)).status, 401);
   const users = await readFile(join(temporary, 'resources/auth/users.json'), 'utf8');
   assert.ok(!users.includes('Xhm775894'));
-  console.log('Next.js HTTP smoke passed: authentication, localized reads/writes, Chinese fallback and English-only creation.');
+  console.log('Next.js HTTP smoke passed: authentication, worker full-text search, localized reads/writes, Chinese fallback and English-only creation.');
   if (process.argv.includes('--serve')) {
     console.log(`UI verification server: http://127.0.0.1:${port}/think-stack/`);
     await new Promise((resolve) => { process.once('SIGTERM', resolve); process.once('SIGINT', resolve); });

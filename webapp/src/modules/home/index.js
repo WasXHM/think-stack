@@ -27,8 +27,7 @@ function CountStrip({ topics, total, filtered }) {
   );
   const metrics = [
     { label: filtered ? t("匹配主题") : t("思考主题"), value: total },
-    { label: t("外部解答"), value: externalAnswers },
-    { label: t("理解记录"), value: understandings },
+    { label: t("解答记录"), value: externalAnswers + understandings },
   ];
 
   return (
@@ -60,9 +59,7 @@ function TopicRow({ topic, onDelete }) {
         <div className="topic-row__meta">
           {!topic.isPublic ? <span className="visibility-badge">{t("私有")}</span> : null}
           {topic.draft?.isCurrent ? <span className="visibility-badge visibility-badge--draft">{t("有草稿")}</span> : null}
-          <span>{answerCount} {t("个外部解答")}</span>
-          <span aria-hidden="true">·</span>
-          <span>{understandingCount} {t("条我的理解")}</span>
+          <span>{answerCount + understandingCount} {t("条解答记录")}</span>
           <span aria-hidden="true">·</span>
           <DateTime prefix={t("更新于")} value={topic.updatedAt} />
         </div>
@@ -187,7 +184,7 @@ export default function HomeModule() {
           <Button onClick={openCreateCategory} variant="secondary">{t("新建分类")}</Button>
           </div>
         )}
-        description={t("按问题保存外部资料与自己的阶段性理解。")}
+        description={t("按问题整理内容，持续记录解答。")}
         eyebrow={t("THINKSTACK / 思栈")}
         title={t("思考主题")}
       />
@@ -200,7 +197,7 @@ export default function HomeModule() {
             id="topic-search-input"
             maxLength={200}
             onChange={(event) => setSearchValue(event.target.value)}
-            placeholder={t("输入 Topic 标题或原始问题关键词")}
+            placeholder={t("搜索标题、原始问题或解答正文")}
             ref={searchInputRef}
             type="search"
             value={searchValue}
@@ -249,7 +246,7 @@ export default function HomeModule() {
             <StatePanel
               action={clearSearch}
               actionLabel={t("清除搜索")}
-              description={t("标题和原始问题中没有找到“{p0}”。你可以换一个关键词再试。", {
+              description={t("标题、原始问题和解答正文中没有找到“{p0}”。你可以换一个关键词再试。", {
   p0: query
 })}
               icon="search"
@@ -257,7 +254,7 @@ export default function HomeModule() {
             />
           ) : (
             <StatePanel
-              description={t("先记录一个真实问题，再逐步补充外部解答和自己的理解。")}
+              description={t("先记录一个真实问题，再逐步补充解答。")}
               icon="book"
               title={t("还没有思考主题")}
             />
@@ -268,7 +265,7 @@ export default function HomeModule() {
       <ConfirmDialog
         confirmLabel={t("永久删除主题")}
         description={deleteTarget ? (
-          <p>{t("将删除原始问题、{answers} 个外部解答和 {notes} 条理解记录。这个操作无法撤销。", { answers: deleteTarget.externalAnswerCount ?? 0, notes: deleteTarget.understandingCount ?? 0 })}</p>
+          <p>{t("将删除原始问题和 {count} 条解答记录。这个操作无法撤销。", { count: Number(deleteTarget.externalAnswerCount ?? 0) + Number(deleteTarget.understandingCount ?? 0) })}</p>
         ) : null}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}

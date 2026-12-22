@@ -1,3 +1,5 @@
+import { isMainThread } from 'node:worker_threads';
+import { searchTopics } from './topic-search.js';
 import { currentLocale } from '../core/locale.js';
 import {
   mkdir,
@@ -71,11 +73,12 @@ export class FileTopicStore {
 
   #operationTail = Promise.resolve();
 
-  constructor({ resourcesDir }) {
+  constructor({ resourcesDir, initializeStorage = true }) {
     if (typeof resourcesDir !== 'string' || resourcesDir.trim() === '') {
       throw new TypeError('resourcesDir is required');
     }
 
+    if (!initializeStorage) this.#initializing = Promise.resolve();
     this.resourcesDir = resourcesDir;
     this.topicsDir = join(resourcesDir, 'topics');
   }
@@ -110,6 +113,17 @@ export class FileTopicStore {
   }
 
   async listTopics({ query = '', viewerUsername = null } = {}) {
+    if (query && isMainThread) {
+      await this.initialize();
+      // Wait for earlier writes, then scan outside the operation queue so that
+      // a long search does not hold up subsequent API reads and writes.
+      await this.#operationTail;
+      try {
+        return await searchTopics({ resourcesDir: this.resourcesDir, query, viewerUsername, locale: currentLocale() });
+      } catch (error) {
+        throw this.#mapStorageError(error, 'Unable to search topics');
+      }
+    }
     return this.#enqueueOperation(async () => {
       try {
         const entries = await readdir(this.topicsDir, { withFileTypes: true });
@@ -128,6 +142,19 @@ export class FileTopicStore {
               ? this.#readDraftWithStatus(topicId, topic)
               : null,
           ]);
+          const normalizedQuery = query.toLocaleLowerCase();
+          if (normalizedQuery && !topic.title.toLocaleLowerCase().includes(normalizedQuery)
+            && !topic.question.toLocaleLowerCase().includes(normalizedQuery)) {
+            let matched = false;
+            for (const collection of [EXTERNAL_ANSWERS_DIRECTORY, UNDERSTANDINGS_DIRECTORY]) {
+              const records = await this.#readCollection(topicId, collection);
+              if (records.some((record) => record.content.toLocaleLowerCase().includes(normalizedQuery))) {
+                matched = true;
+                break;
+              }
+            }
+            if (!matched) return null;
+          }
           return {
             ...topic,
             externalAnswerCount,
@@ -150,14 +177,7 @@ export class FileTopicStore {
           }
           throw result.reason;
         }).filter(Boolean);
-        const normalizedQuery = query.toLocaleLowerCase();
-        const matchingTopics = normalizedQuery
-          ? topics.filter((topic) => (
-            topic.title.toLocaleLowerCase().includes(normalizedQuery)
-            || topic.question.toLocaleLowerCase().includes(normalizedQuery)
-          ))
-          : topics;
-        const items = matchingTopics
+        const items = topics
           .sort((left, right) => (
             right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id)
           ))
