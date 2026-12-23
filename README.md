@@ -157,7 +157,7 @@ GET  /images/:name  返回图片字节（支持 HEAD）
 
 **http://101.37.105.190/think-stack/**
 
-服务器要求：Linux + systemd，已安装 Node.js 20+、npm、Nginx、curl、util-linux（flock/runuser），以及可用的 root 或 sudo 管理账号。支持系统级安装及 nvm 安装（包括 `/root/.nvm`）；脚本会将 nvm 的 Node.js/npm 复制到项目的 `runtimes/<release-id>/`，由 root 持有、服务账号只读执行。服务器需要能访问 npm registry，安全组及防火墙需放行 SSH 端口和 TCP 80。
+服务器要求：Linux + systemd，已安装 Node.js 20+、npm、curl、util-linux（flock/runuser），以及可用的 root 或 sudo 管理账号。支持系统级安装及 nvm 安装（包括 `/root/.nvm`）；脚本会将 nvm 的 Node.js/npm 复制到项目的 `runtimes/<release-id>/`，由 root 持有、服务账号只读执行。服务器需要能访问 npm registry，部署连接只需放行 SSH 端口；对外访问沿用服务器已有的网关配置。
 
 在本项目根目录执行：
 
@@ -170,7 +170,7 @@ SSH_USER=ubuntu SSH_PORT=22 npm run deploy
 
 按终端提示输入 SSH 密码；非 root 用户还可能需要输入 sudo 密码。脚本复用 SSH 连接，不保存密码，也不会跳过主机指纹校验。可通过 `SSH_HOST` 覆盖目标服务器。
 
-部署脚本会上传源码，在服务器执行 `npm ci` 和 `npm run build`，创建单进程 `think-stack.service`，监听 `127.0.0.1:3100`，并配置 Nginx 在 80 端口保留 `/think-stack` 前缀转发请求。无需另行启动旧的 Koa 或 Webpack 服务。`basePath` 沿用代码中的固定 `/think-stack`，修改它时需同步调整前端配置与部署脚本。
+部署脚本会上传源码，在服务器执行 `npm ci` 和 `npm run build`，创建单进程 `think-stack.service`，监听 `127.0.0.1:3100`。部署不检查或修改 Nginx 配置，也不启动、重载 Nginx 或验证转发；对外转发由服务器现有配置负责。无需另行启动旧的 Koa 或 Webpack 服务。`basePath` 沿用代码中的固定 `/think-stack`，修改它时需同步调整前端配置与部署脚本。
 
 ```text
 /mnt/apps/think-stack/
@@ -182,7 +182,7 @@ SSH_USER=ubuntu SSH_PORT=22 npm run deploy
 
 部署不会上传本地 `webapi/resources`、`.env*`、`node_modules`，首次部署使用空数据目录。若需迁移本地数据，应在停止线上服务后单独复制到 `shared/resources/`，并确保归属为 `think-stack:think-stack`；日常备份也只需备份此目录。历史版本保留供排查，暂不自动清理。
 
-构建成功后才切换版本；切换后执行应用和 Nginx 健康检查，失败会尝试恢复上一代码版本。更新会有短暂服务重启，回滚不会回退数据。脚本管理 `/etc/systemd/system/think-stack.service` 和 `/etc/nginx/conf.d/think-stack.conf`。若已有 Nginx 站点使用相同 IP 的 `server_name`，脚本会停止，需先合并站点配置，避免冲突。
+构建成功后才切换版本；切换后仅通过 `127.0.0.1:3100/think-stack/api/health` 检查应用自身，失败会尝试恢复上一代码版本。更新会有短暂服务重启，回滚不会回退数据。脚本只管理应用的 `/etc/systemd/system/think-stack.service`，不会因 Nginx 状态、80 端口占用或站点配置冲突而阻止部署。
 
 部署时会显式向 `think-stack` 服务账号传递 Node.js/npm 路径，避免 `runuser` 重置 PATH 导致 `npm: command not found`。构建前会检查该账号能否执行这两个程序；nvm 安装会使用项目内的独立副本，不依赖服务账号访问 `/root`；其他安装方式仍需确保服务账号有执行权限。运行时副本随历史版本保留，暂不自动清理。
 
@@ -191,7 +191,6 @@ SSH_USER=ubuntu SSH_PORT=22 npm run deploy
 ```bash
 sudo systemctl status think-stack
 sudo journalctl -u think-stack -n 100 --no-pager
-sudo nginx -t
 curl -f http://127.0.0.1:3100/think-stack/api/health
 ```
 

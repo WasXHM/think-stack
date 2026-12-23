@@ -31,5 +31,5 @@ scp -P "$SSH_PORT" -o "ControlPath=$WORK/ssh" "$WORK/source.tar.gz" "$ROOT/scrip
 # -t allows sudo to prompt for a password for a non-root SSH account.
 REMOTE_RUN=sudo
 [[ "$SSH_USER" != root ]] || REMOTE_RUN=
-ssh -t "${SSH_ARGS[@]}" "$TARGET" "$REMOTE_RUN bash '$REMOTE/deploy-remote.sh' '$REMOTE/source.tar.gz' '$RELEASE' '$SSH_HOST'"
-printf '\nDeployed: http://%s/think-stack/\n' "$SSH_HOST"
+ssh -t "${SSH_ARGS[@]}" "$TARGET" "$REMOTE_RUN bash '$REMOTE/deploy-remote.sh' '$REMOTE/source.tar.gz' '$RELEASE'"
+printf '\nApplication release %s deployed to %s.\n' "$RELEASE" "$SSH_HOST"
